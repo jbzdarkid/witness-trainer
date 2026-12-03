@@ -55,4 +55,5 @@ jobs:
     - uses: actions/upload-pages-artifact@main
       with:
         path: _site
+    - run: sleep 30s
     - uses: actions/deploy-pages@main
