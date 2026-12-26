@@ -54,6 +54,7 @@ public:
     bool GetEPOverlay();
     bool GetEPOverlayMinSize();
     bool IsAimingPhiClamped();
+    std::string GetOccludingMesh();
 
     void SetNoclip(bool enable);
     void SetNoclipSpeed(float speed);
@@ -73,6 +74,7 @@ public:
     void SetEPOverlay(bool enable);
     void SetEPOverlayMinSize(bool enable);
     void ClampAimingPhi(bool clamp);
+    void ReportOccludingEntity(bool enable);
 
 private:
     ProcStatus Heartbeat();
@@ -126,6 +128,7 @@ private:
     __int64 _powerOn = 0; // Entity_Machine_Panel::power_on()
     __int64 _mainMenuColor = 0; // draw_menu_general()
     __int64 _drawPatternManager = 0; // draw_pattern_manager()
+    __int64 _testSingleRay = 0; // test_single_ray_for_pattern_occlusion_including_water_bounce(), after raycast_against_entities
 
     void GetPanelData(const std::shared_ptr<Trainer::EntityData>& data);
     void GetEPData(const std::shared_ptr<Trainer::EntityData>& data);

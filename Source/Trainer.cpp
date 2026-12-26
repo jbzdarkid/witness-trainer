@@ -143,7 +143,11 @@ Trainer::Trainer(std::shared_ptr<Memory> memory) : _memory(memory) {
     });
 
     _memory->AddSigScan("F2 0F 10 41 24 48 89 68 10", [this](int64_t offset, int index, const std::vector<uint8_t>& data) {
-        _doorOpenStart = offset + index - 15;
+        _doorOpenStart = offset + index - 0x0F;
+    });
+
+    _memory->AddSigScan("41 83 C9 FF 48 89 44 24 28 49 8B CF", [this](int64_t offset, int index, const std::vector<uint8_t>& data) {
+        _testSingleRay = offset + index + 0x14;
     });
 
 #if _DEBUG
@@ -156,6 +160,7 @@ Trainer::Trainer(std::shared_ptr<Memory> memory) : _memory(memory) {
         _unusedIdsOffset = *(int*)&data[index + 0x21];
     });
 #endif
+
 }
 
 void Trainer::StartHeartbeat(HWND window, UINT message) {
@@ -249,6 +254,8 @@ void Trainer::OnGameStart() {
         Sleep(0x500);
         SetMainMenuState(true);
     }
+
+    ReportOccludingEntity(true);
 }
 
 // Restore default game settings when shutting down the trainer.
@@ -267,6 +274,7 @@ Trainer::~Trainer() {
     SetEPOverlay(false);
     SetEPOverlayMinSize(false);
     ClampAimingPhi(true);
+    ReportOccludingEntity(false);
 
     StopHeartbeat();
     if (_thread.joinable()) _thread.join();
@@ -617,6 +625,13 @@ bool Trainer::IsAimingPhiClamped() {
     return _memory->ReadData<byte>({_debugMode}, 1)[0] != 0x09;
 }
 
+std::string Trainer::GetOccludingMesh() {
+    // The hack will report the occluding entity in the unused lightmap_generator
+    __int64 entity = _memory->ReadData<__int64>({_globals + 0x30}, 1)[0];
+    if (entity == 0) return "(nothing)";
+    return _memory->ReadString({entity + 0x60, 0x0});
+}
+
 void Trainer::SetNoclip(bool enable) {
     _memory->WriteData<byte>({_noclipEnabled}, {static_cast<byte>(enable)});
 }
@@ -799,4 +814,21 @@ void Trainer::SetEPOverlayMinSize(bool enable) {
 
 void Trainer::ClampAimingPhi(bool clamp) {
     _memory->WriteData<byte>({_debugMode}, {clamp ? (byte)0x00 : (byte)0x09});
+}
+
+void Trainer::ReportOccludingEntity(bool enable) {
+    if (_testSingleRay == 0) return;
+    _memory->WriteData<byte>({_testSingleRay + 0x11}, {0x0D}); // If hit_entity is null, return
+    _memory->WriteData<byte>({_testSingleRay + 0x1B}, {0x1A}); // If the flags don't set ENTITY_HOLE_IN_PATTERN_OCCLUSION, continue to the lake reflection
+    _memory->WriteData<byte>({_testSingleRay + 0x28}, {0xE9}); // Return path via unconditional jump
+    _memory->WriteData<byte>({_testSingleRay + 0x5D}, {0x73, 0xC0, 0x90, 0x90, 0x90, 0x90}); // If this entity is not a lake, jump back up to the hit_entity reporting path
+
+    if (enable) {
+        // Move hit_entity (r13) into _globals + 0x20 (the unused lightmap_generator)
+        _memory->WriteData<byte>({_testSingleRay + 0x1F}, {0x90, 0x90, 0x4C, 0x89, 0x2D});
+        _memory->WriteData<int>({_testSingleRay + 0x24}, {(int)(_globals - _testSingleRay) + 0x8});
+    } else {
+        // NOP the actual reporting call.
+        _memory->WriteData<byte>({_testSingleRay + 0x1F}, std::vector<byte>(9, 0x90));
+    }
 }

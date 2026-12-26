@@ -37,7 +37,9 @@
 #define OPEN_KEYBINDS       0x427
 
 // BUGS:
-// - Changing from old ver to new ver can set FOV = 0?
+// - Changing from old ver to new ver can set FOV = 0? I thought I fixed this?
+// - Investigate and/or fix the issue where "can save the game" isn't preventing you from saving the game.
+// - Hotkeys don't work when you restart the game... active window handle probably.
 
 // Feature requests:
 // - Bug report can submit via google forms? Maybe also a 'help/about' which has a button for generic feedback?
@@ -70,7 +72,7 @@ HWND g_hwnd;
 HINSTANCE g_hInstance;
 std::shared_ptr<Trainer> g_trainer;
 std::shared_ptr<Memory> g_witnessProc;
-HWND g_noclipSpeed, g_currentPos, g_savedPos, g_fovCurrent, g_sprintSpeed, g_activePanel, g_panelDist, g_panelName, g_panelState, g_panelPicture, g_activateGame, g_snapToPanel, g_snapToLabel, g_canSave, g_videoData, g_flyUp, g_flyDown;
+HWND g_noclipSpeed, g_currentPos, g_savedPos, g_fovCurrent, g_sprintSpeed, g_activePanel, g_panelDist, g_panelName, g_panelState, g_panelPicture, g_activateGame, g_snapToPanel, g_snapToLabel, g_canSave, g_videoData, g_flyUp, g_flyDown, g_occludingMesh;
 
 std::vector<float> g_savedCameraPos = {0.0f, 0.0f, 0.0f};
 std::vector<float> g_savedCameraAng = {0.0f, 0.0f};
@@ -353,6 +355,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) 
     #if _DEBUG
                     SetVideoData(g_trainer->GetVideoData());
     #endif
+                    SetStringText(g_occludingMesh, g_trainer->GetOccludingMesh());
                 }
                 break;
             }
@@ -608,6 +611,11 @@ void CreateComponents() {
     SetPosAndAngText(g_currentPos, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f });
     SetPosAndAngText(g_savedPos,   { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f });
     y += 90;
+
+    CreateLabel(x, y, 200, L"Occluding entity mesh:");
+    y += 16;
+    g_occludingMesh = CreateLabel(x, y, 500, L"");
+    y += 30;
 
 #if _DEBUG
     g_videoData = CreateLabel(x, y, 250, 100);
