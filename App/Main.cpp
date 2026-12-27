@@ -36,11 +36,6 @@
 #define KEY_RELEASED        0x426
 #define OPEN_KEYBINDS       0x427
 
-// BUGS:
-// - Changing from old ver to new ver can set FOV = 0? I thought I fixed this?
-// - Investigate and/or fix the issue where "can save the game" isn't preventing you from saving the game.
-// - Hotkeys don't work when you restart the game... active window handle probably.
-
 // Feature requests:
 // - Bug report can submit via google forms? Maybe also a 'help/about' which has a button for generic feedback?
 // - show solve collision
@@ -283,6 +278,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) 
             case ProcStatus::Started:
                 // Process just started, enforce our settings.
                 SetStringText(g_hwnd, L"Attaching to The Witness...");
+                // Safety check in case we were running on old patch (where there is no FOV control)
+                if (GetWindowFloat(g_fovCurrent) == 0) {
+                    SetFloatText(g_fovCurrent, g_trainer->GetFov());
+                }
                 [[fallthrough]];
             case ProcStatus::Reload:
                 // Or, we started a new game / loaded a save, in which case some of the entity data might have been reset. Basically the same.
@@ -711,16 +710,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     CreateComponents();
     Hotkeys::Get()->SanityCheckHotkeys();
 
-    g_witnessProc = std::make_shared<Memory>(L"witness64_d3d11.exe", L"witness64_d3d11.exe");
+    g_witnessProc = std::make_shared<Memory>(L"witness64_d3d11.exe", L"witness64_d3d11.exe", L"The Witness");
     g_trainer = std::make_shared<Trainer>(g_witnessProc);
     g_trainer->StartHeartbeat(g_hwnd, HEARTBEAT);
-#ifndef _DEBUG
-    // Don't hook in debug mode. While debugging, we are paused (and thus cannot run the hook). So, we will timeout on every hook call!
-    HHOOK hooks[2] = {
-        SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardAndMouseProc, hInstance, NULL),
-        SetWindowsHookExW(WH_MOUSE_LL, KeyboardAndMouseProc, hInstance, NULL),
-    };
-#endif
+
+    HHOOK hooks[2] = {};
+    // Don't hook when a debugger is attached. While debugging, we are paused (and thus cannot run the hook). So, we will timeout on every hook call!
+    if (!IsDebuggerPresent()) {
+        hooks[0] = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardAndMouseProc, hInstance, NULL);
+        hooks[1] = SetWindowsHookExW(WH_MOUSE_LL, KeyboardAndMouseProc, hInstance, NULL);
+    }
 
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
@@ -728,9 +727,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         DispatchMessage(&msg);
     }
 
-#ifndef _DEBUG
-    for (const auto& hook : hooks) UnhookWindowsHookEx(hook);
-#endif
+    for (const auto& hook : hooks) {
+        if (hook) UnhookWindowsHookEx(hook);
+    }
 
     CoUninitialize();
     return (int)msg.wParam;

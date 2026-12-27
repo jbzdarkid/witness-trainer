@@ -183,6 +183,7 @@ void Trainer::StartHeartbeat(HWND window, UINT message) {
 ProcStatus Trainer::Heartbeat() {
     ProcStatus memoryStatus = _memory->TryAttachToProcess();
     if (memoryStatus == ProcStatus::NotRunning) return ProcStatus::NotRunning;
+    if (memoryStatus == ProcStatus::Loading) return ProcStatus::Loading;
     if (memoryStatus == ProcStatus::Stopped) {
         _previousEntityManager = 0; // Used to detect if the game just started
         // Wait for the process to fully close; otherwise we might accidentally re-attach to it.

@@ -1,6 +1,5 @@
 #include "pch.h"
 #include "Memory.h"
-#include <psapi.h>
 #include <tlhelp32.h>
 
 Memory::~Memory() {
@@ -80,8 +79,20 @@ ProcStatus Memory::TryAttachToProcess() {
         return ProcStatus::Stopped;
     }
 
+    // If we haven't found the HWND yet, determine it from the PID.
     if (_hwnd == nullptr) _hwnd = GetProcessHwnd(_pid);
     if (_hwnd == nullptr) return ProcStatus::NotRunning;
+
+    // Then, check that our HWND's title is what we expect. If it's not, the HWND was possibly changed.
+    std::wstring title(_windowTitle.size() + 1, L'\0');
+    int size = GetWindowTextW(_hwnd, title.data(), (int)title.size());
+    title.resize(size);
+    if (title != _windowTitle) {
+        _hwnd = GetProcessHwnd(_pid);
+        size = GetWindowTextW(_hwnd, title.data(), (int)title.size());
+        title.resize(size);
+        if (title != _windowTitle) return ProcStatus::NotRunning;
+    }
 
     return ProcStatus::Running;
 }
